@@ -21,6 +21,8 @@ y = (x @ x).relu().sum()
 print(y.item())
 ```
 
+[![build_and_test](https://img.shields.io/github/actions/workflow/status/ohtensorplay/tensorplay-mlu/build_and_test.yml?style=flat-square&label=build%20%26%20test)](https://github.com/ohtensorplay/tensorplay-mlu/actions/workflows/build_and_test.yml)
+[![lint](https://img.shields.io/github/actions/workflow/status/ohtensorplay/tensorplay-mlu/lint.yml?style=flat-square&label=lint)](https://github.com/ohtensorplay/tensorplay-mlu/actions/workflows/lint.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![TensorPlay](https://img.shields.io/badge/powered%20by-TensorPlay-orange)](https://github.com/lexing-2026/TensorPlay)
