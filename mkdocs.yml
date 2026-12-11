@@ -1,0 +1,48 @@
+site_name: tensorplay-mlu
+site_description: Cambricon MLU device backend for TensorPlay
+site_url: https://ohtensorplay.github.io/tensorplay-mlu/
+repo_url: https://github.com/ohtensorplay/tensorplay-mlu
+repo_name: ohtensorplay/tensorplay-mlu
+edit_uri: edit/main/docs/
+
+docs_dir: docs
+
+# The published copy lives in the TensorPlay documentation site under
+# /docs/backends/mlu/; this build is also the GitHub Pages fallback.
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.instant
+    - navigation.sections
+    - content.code.copy
+    - content.action.edit
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+nav:
+  - Overview: index.md
+  - Installation: installation.md
+  - Operations: operations.md
+  - Graph compilation: compiler.md
+  - Performance: performance.md
+  - Contributing: https://github.com/ohtensorplay/tensorplay-mlu/blob/main/CONTRIBUTING.md
