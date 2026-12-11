@@ -4,6 +4,9 @@ TensorPlay's Cambricon MLU backend: a native, out-of-tree device backend that
 fills TensorPlay's `PrivateUse1` slot for Cambricon MLUs through CNRT and the
 CNNL operator library.
 
+This manual is also published at <https://www.tensorplay.cn/docs/backends/mlu/>,
+beside the core reference.
+
 ```python
 import tensorplay as tp
 import tensorplay_mlu             # compiles the native part on first load
