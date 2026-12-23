@@ -31,8 +31,8 @@ dev = ["pytest"]
 [project.urls]
 Homepage = "https://github.com/ohtensorplay/tensorplay-mlu"
 Repository = "https://github.com/ohtensorplay/tensorplay-mlu"
-TensorPlay = "https://github.com/lexing-2026/TensorPlay"
-Documentation = "https://github.com/lexing-2026/TensorPlay/blob/main/docs/source/notes/backends.md"
+TensorPlay = "https://github.com/bluemoon-o2/TensorPlay"
+Documentation = "https://github.com/bluemoon-o2/TensorPlay/blob/main/docs/source/notes/backends.md"
 
 # `import tensorplay` loads the backend when the Neuware toolkit is present.
 [project.entry-points."tensorplay.backends"]
