@@ -48,6 +48,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           show-progress: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ohtensorplay/tensorplay-observability
+          path: .ci-deps/tensorplay-observability
+          show-progress: false
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
@@ -79,6 +84,7 @@ jobs:
             echo "Installing TensorPlay fallback from PyPI"
             env -u PIP_EXTRA_INDEX_URL python -m pip install --disable-pip-version-check tensorplay
           fi
+          pip_retry --no-deps -e .ci-deps/tensorplay-observability
           pip_retry -e .[dev]
       - name: Check backend registration
         run: |
