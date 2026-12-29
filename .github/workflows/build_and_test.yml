@@ -84,7 +84,7 @@ jobs:
             echo "Installing TensorPlay fallback from PyPI"
             env -u PIP_EXTRA_INDEX_URL python -m pip install --disable-pip-version-check tensorplay
           fi
-          pip_retry --no-deps -e .ci-deps/tensorplay-observability
+          pip_retry --no-deps --ignore-requires-python -e .ci-deps/tensorplay-observability
           pip_retry -e .[dev]
       - name: Check backend registration
         run: |
