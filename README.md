@@ -53,9 +53,20 @@ The native sources ship inside the wheel and are compiled against the
 installed Neuware toolkit the first time the backend is loaded, then cached
 under `~/.cache/tensorplay_extensions`.
 
-The same package ships a **MagicMind graph backend**: `tensorplay.compile(fn,
-backend="magicmind")` lowers a captured region through Cambricon MagicMind and
-runs it on the MLU — see [Graph compilation (MagicMind)](#graph-compilation-magicmind).
+The same package ships a **MagicMind graph backend** (`tensorplay.compile(fn,
+backend="magicmind")`) and automatically registers Cambricon MLU across
+TensorPlay's **Layer 0 Mega contracts** (`tensorplay_mlu.mega_ops`):
+
+- all 13 canonical `tensorplay.ops.mega` primitives (CNNL hooks + portable
+  fallback, zero eager unrelated framework imports);
+- `tp.accelerator.Graph` (`MLUGraph` over CNRT task-graph capture);
+- non-throwing `tensorplay.nn.cache` VMM probe (clean `SlabPagedCache`
+  fallback when VMM is unavailable);
+- `tensorplay.serve.GraphRuntime` backends (`"magicmind"` and `"mlu"`) for
+  `backend="auto"` serving across `MegaInfer`, `megaTrain`, and `megaRL`.
+
+See [Graph compilation (MagicMind)](#graph-compilation-magicmind) and
+`benchmarks/bench_mega_ops_bringup.py`.
 
 ## Installation
 
@@ -344,8 +355,11 @@ that still run on the host.
 | `tensorplay_mlu/csrc/MLUActivity.cpp` | profiler kernel-level records through CNPAPI |
 | `tensorplay_mlu/csrc/Module.cpp` | C entry points: host fallbacks, memory statistics |
 | `tensorplay_mlu/csrc/NNKernels.cpp` | neural-network kernels: layer norm, dropout, embedding, NLL loss (forward/backward) |
+| `tensorplay_mlu/mega_ops.py` | Layer 0 `tensorplay.ops.mega` (13 ops), `MLUGraph`, VMM probe, and `tensorplay.serve` (`"magicmind"` / `"mlu"`) registration |
+| `tensorplay_mlu/graph.py` | `MLUGraph` / `Graph` CNRT task-graph capture and replay |
 | `tensorplay_mlu/compiler/` | MagicMind graph backend: ONNX lowering, content-addressed model cache, MLU execution |
-| `tests/` | kernel-by-kernel comparison against the host |
+| `benchmarks/bench_mega_ops_bringup.py` | reproducible MLU590 bring-up sweep with `tp_observability` evidence locking |
+| `tests/` | offline Layer 0 contract suite (`test_mega_ops_offline.py`) and hardware kernel/MagicMind/CNCL suites |
 
 ## Versioning and compatibility
 

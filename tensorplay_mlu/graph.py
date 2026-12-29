@@ -11,20 +11,31 @@ invocation.
     graph.replay()
     ... logits now holds the result of the replayed step ...
 
-The values a capture returns are held by the graph, because the recorded work
-reads and writes those buffers on every replay.  A body may only issue device
-work: anything the host does while recording is not recorded, and anything
-that reads a value back would replay the value it read rather than the value
-the buffers hold.
+The class also implements the ``capture_begin()`` / ``capture_end()`` /
+``replay()`` / ``reset()`` contract consumed by ``tp.accelerator.Graph`` so
+upper Mega runtimes can capture MLU execution graphs without vendor-specific
+branches.
 """
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
+import threading
+from collections.abc import Iterator
+from typing import Any
 
 from . import _library, runtime
 
-__all__ = ["Graph"]
+__all__ = [
+    "Graph",
+    "MLUGraph",
+    "graph",
+    "graph_pool_handle",
+    "is_current_stream_capturing",
+]
+
+_CAPTURE_TLS = threading.local()
 
 
 def _check(status: int) -> None:
@@ -35,35 +46,81 @@ def _check(status: int) -> None:
     raise RuntimeError(text or "recording the sequence failed")
 
 
+def graph_pool_handle() -> Any:
+    """Return an opaque memory-pool token (CNRT task-graph capture manages its own blocks)."""
+    return None
+
+
+def is_current_stream_capturing() -> bool:
+    """Return ``True`` while this thread is capturing an MLU task graph."""
+    return bool(getattr(_CAPTURE_TLS, "capturing", False))
+
+
 class Graph:
     """A recorded sequence of device work that replays in one call."""
 
     def __init__(self) -> None:
         self._outputs = None
         self._ready = False
+        self._capture_device: int | None = None
 
     @property
     def ready(self) -> bool:
         return bool(_library().tp_mlu_capture_ready())
 
-    def capture(self, body):
-        """Record what one call to ``body`` queues, and return its value."""
+    def pool(self) -> Any:
+        """Return the graph memory pool handle (``None`` for CNRT default capture blocks)."""
+        return None
+
+    def capture_begin(
+        self,
+        pool: Any = None,
+        capture_error_mode: str = "global",
+        stream: Any = None,
+    ) -> None:
+        """Begin recording device work on the current MLU queue."""
+        del pool, capture_error_mode, stream
         lib = _library()
         index = runtime.current_device()
         runtime.synchronize()
         _check(lib.tp_mlu_capture_begin(index))
+        self._capture_device = index
+        _CAPTURE_TLS.capturing = True
+
+    def capture_end(self) -> None:
+        """Finish recording and instantiate the replayable CNRT task graph."""
+        index = (
+            self._capture_device
+            if self._capture_device is not None
+            else runtime.current_device()
+        )
+        try:
+            _check(_library().tp_mlu_capture_end(index))
+            self._ready = True
+        except BaseException:
+            self._abandon(index)
+            raise
+        finally:
+            self._capture_device = None
+            _CAPTURE_TLS.capturing = False
+
+    def capture(self, body):
+        """Record what one call to ``body`` queues, and return its value."""
+        self.capture_begin()
         try:
             outputs = body()
         except BaseException:
+            index = (
+                self._capture_device
+                if self._capture_device is not None
+                else runtime.current_device()
+            )
+            self._capture_device = None
+            _CAPTURE_TLS.capturing = False
             self._abandon(index)
             raise
-        try:
-            _check(lib.tp_mlu_capture_end(index))
-        except BaseException:
-            self._abandon(index)
-            raise
+        self.capture_end()
         self._outputs = outputs
-        self._ready = True
         return outputs
 
     def replay(self) -> None:
@@ -77,6 +134,8 @@ class Graph:
         _check(_library().tp_mlu_capture_reset())
         self._outputs = None
         self._ready = False
+        self._capture_device = None
+        _CAPTURE_TLS.capturing = False
 
     def stats(self) -> tuple[int, int]:
         """Blocks handed out while recording, and blocks the recording holds."""
@@ -89,4 +148,39 @@ class Graph:
             _library().tp_mlu_capture_end(index)
         except Exception:  # noqa: BLE001 - the original failure is the one to raise
             pass
-        _check(_library().tp_mlu_capture_reset())
+        try:
+            _check(_library().tp_mlu_capture_reset())
+        except Exception:  # noqa: BLE001
+            pass
+
+
+MLUGraph = Graph
+
+
+@contextlib.contextmanager
+def graph(
+    mlu_graph: Graph,
+    pool: Any = None,
+    stream: Any = None,
+    capture_error_mode: str = "global",
+) -> Iterator[Graph]:
+    """Context manager capturing device work into ``mlu_graph``."""
+    mlu_graph.capture_begin(
+        pool=pool,
+        capture_error_mode=capture_error_mode,
+        stream=stream,
+    )
+    try:
+        yield mlu_graph
+    except BaseException:
+        index = (
+            mlu_graph._capture_device
+            if mlu_graph._capture_device is not None
+            else runtime.current_device()
+        )
+        mlu_graph._capture_device = None
+        _CAPTURE_TLS.capturing = False
+        mlu_graph._abandon(index)
+        raise
+    else:
+        mlu_graph.capture_end()

@@ -28,10 +28,19 @@ The native sources ship inside the wheel and are compiled against the
 installed Neuware toolkit the first time the backend loads, then cached under
 `~/.cache/tensorplay_extensions`.
 
-The same package ships a **MagicMind graph backend**:
-`tensorplay.compile(fn, backend="magicmind")` lowers a captured region through
-Cambricon MagicMind and runs it on the MLU — see
-[Graph compilation](compiler.md).
+The same package ships a **MagicMind graph backend** (`tensorplay.compile(fn,
+backend="magicmind")`) and registers Cambricon MLU across TensorPlay's **Layer 0
+Mega contracts** automatically on import:
+
+- **13 canonical `tensorplay.ops.mega` primitives** (`tensorplay_mlu.mega_ops`)
+  with CNNL hooks and portable fallback;
+- **`tp.accelerator.Graph` (`MLUGraph`)** backed by CNRT task-graph capture;
+- **Non-throwing `tensorplay.nn.cache` VMM probe** returning `False` so
+  `SlabPagedCache` activates cleanly on MLU;
+- **`tensorplay.serve.GraphRuntime` backends** (`"magicmind"` and `"mlu"`) for
+  `backend="auto"` serving across `MegaInfer`, `megaTrain`, and `megaRL`.
+
+See [Graph compilation](compiler.md) and [Operations](operations.md).
 
 ## Quick start
 

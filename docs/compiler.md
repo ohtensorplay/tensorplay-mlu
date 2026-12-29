@@ -34,6 +34,15 @@ Passed through `options=`, or as flat keywords:
 | `cache_dir` | directory for serialized models; `None` disables the disk cache |
 | `pass_through_build_failures` | raise on a build failure instead of running the region uncompiled |
 
+## `GraphRuntime` integration (`tensorplay.serve`)
+
+Importing `tensorplay_mlu` registers both `"magicmind"` (higher priority when
+the MagicMind SDK is installed) and `"mlu"` (CNNL eager + `MLUGraph` capture
+fallback) with `tensorplay.serve.register_serve_backend(...)`. Calling
+`tp.serve.GraphRuntime(model, config=tp.serve.GraphRuntimeConfig(backend="auto", device="mlu"))`
+selects `"magicmind"` automatically when the SDK is available and degrades
+cleanly to `"mlu"` otherwise.
+
 ## When it is not available
 
 MagicMind is an optional dependency. Without it the backend is reported as

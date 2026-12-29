@@ -6,3 +6,8 @@ build/
 dist/
 *.egg-info/
 .pytest_cache/
+devdoc/
+devdocs/
+**/devdoc/
+docs/design/
+AGENTS.md

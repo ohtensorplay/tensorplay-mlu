@@ -49,9 +49,16 @@ MLU 填充该槽位：
 原生源码随 wheel 一起分发，首次加载时针对已安装的 Neuware 工具链编译，并缓存在
 `~/.cache/tensorplay_extensions` 下。
 
-同一个包还带有 **MagicMind 图后端**：`tensorplay.compile(fn, backend="magicmind")`
-将被捕获的区域经由寒武纪 MagicMind 下沉并在 MLU 上执行，详见
-[图编译（MagicMind）](#图编译magicmind)。
+同一个包还带有 **MagicMind 图后端**（`tensorplay.compile(fn, backend="magicmind")`），
+并在导入时自动注册 TensorPlay **Layer 0 Mega 契约**（`tensorplay_mlu.mega_ops`）：
+
+- 全部 13 个规范 `tensorplay.ops.mega` 原语（CNNL 原生路径 + 可移植回退，零冗余框架提前导入）；
+- `tp.accelerator.Graph`（基于 CNRT 任务图捕获的 `MLUGraph`）；
+- 无异常 `tensorplay.nn.cache` VMM 探测（未开启 VMM 时平稳回退 `SlabPagedCache`）；
+- `tensorplay.serve.GraphRuntime` 后端（`"magicmind"` 与 `"mlu"`），供 `MegaInfer`、
+  `megaTrain`、`megaRL` 自动协商调用。
+
+详见 [图编译（MagicMind）](#图编译magicmind) 与 `benchmarks/bench_mega_ops_bringup.py`。
 
 ## 安装
 
@@ -319,8 +326,11 @@ print(prof.key_averages().table(sort_by="device_time_total", row_limit=10))
 | `tensorplay_mlu/csrc/MLUActivity.cpp` | 通过 CNPAPI 的剖析器内核级记录 |
 | `tensorplay_mlu/csrc/Module.cpp` | C 入口点：主机 fallback、内存统计 |
 | `tensorplay_mlu/csrc/NNKernels.cpp` | 神经网络内核：layer norm、dropout、embedding、NLL loss（前向/反向） |
+| `tensorplay_mlu/mega_ops.py` | Layer 0 `tensorplay.ops.mega`（13 个规范算子）、`MLUGraph`、VMM 探测与 `tensorplay.serve`（`"magicmind"` / `"mlu"`）注册 |
+| `tensorplay_mlu/graph.py` | `MLUGraph` / `Graph` CNRT 任务图捕获与回放 |
 | `tensorplay_mlu/compiler/` | MagicMind 图后端：ONNX 下沉、内容寻址的模型缓存、MLU 执行 |
-| `tests/` | 与主机逐内核对比 |
+| `benchmarks/bench_mega_ops_bringup.py` | 可复现 MLU590 上机基准与 `tp_observability` 证据锁生成脚本 |
+| `tests/` | 离线 Layer 0 契约单测（`test_mega_ops_offline.py`）与硬件内核/MagicMind/CNCL 测试 |
 
 ## 版本与配套关系
 

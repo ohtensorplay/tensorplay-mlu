@@ -17,6 +17,23 @@ Everything else runs on the host through
 kernel coverage to run. Dtypes CNNL does not compute in (integers,
 `float64`) take the host path as well.
 
+## Layer 0 Mega primitives (`tensorplay.ops.mega`)
+
+Importing `tensorplay_mlu` automatically registers all 13 canonical
+`tensorplay.ops.mega` primitives under the `"mlu"` backend (`paged_attention`,
+`varlen_flash_attn`, `rms_norm`, `fused_rope`, `swiglu`, `grouped_mm`,
+`w4a16_mm`, `fp8_mm`, `fused_ce`, `fused_adamw`, `deform_conv2d`,
+`pinned_host_alloc`, `dequantize_nf4`), plus:
+
+- `tp.accelerator.Graph` (`MLUGraph` over CNRT task-graph capture);
+- `tensorplay.nn.cache` VMM probe (`is_vmm_available("mlu") -> False`, cleanly
+  activating `SlabPagedCache`);
+- `tensorplay.serve.GraphRuntime` backends `"magicmind"` and `"mlu"`.
+
+Upper runtimes (`MegaInfer`, `megaTrain`, `megaRL`) inherit MLU acceleration
+without vendor-specific branches. Run `benchmarks/bench_mega_ops_bringup.py`
+to benchmark all registered Layer 0 ops and `GraphRuntime` on MLU hardware.
+
 ## Counting the fallbacks
 
 ```python

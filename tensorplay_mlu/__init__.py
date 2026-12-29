@@ -11,9 +11,13 @@ device is named ``"mlu"``::
     x = tp.randn(64, 64, device="mlu")
     y = (x @ x).relu().sum()
 
-The native part is compiled against the installed Neuware toolkit the first
-time it is loaded (``$NEUWARE_HOME``, default ``/usr/local/neuware``) and
-cached under ``~/.cache/tensorplay_extensions``.
+Importing ``tensorplay_mlu`` automatically registers Layer 0 hooks
+(``tensorplay.ops.mega``, ``tp.accelerator.Graph``, ``tensorplay.nn.cache`` VMM
+probe, and ``tensorplay.serve`` ``"magicmind"`` / ``"mlu"`` backends) without
+compiling the native extension or importing unrelated third-party frameworks.
+The native part is compiled against the installed Neuware toolkit on first
+``load()`` (``$NEUWARE_HOME``, default ``/usr/local/neuware``) and cached under
+``~/.cache/tensorplay_extensions``.
 """
 
 from __future__ import annotations
@@ -23,7 +27,17 @@ import glob
 import os
 import threading
 
-__all__ = ["is_loaded", "load", "neuware_home"]
+__all__ = [
+    "available",
+    "compiler",
+    "distributed",
+    "graph",
+    "is_loaded",
+    "load",
+    "mega_ops",
+    "neuware_home",
+    "runtime",
+]
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _CSRC = os.path.join(_HERE, "csrc")
@@ -34,6 +48,11 @@ _LIB: ctypes.CDLL | None = None
 def neuware_home() -> str:
     """Root of the Neuware toolkit the backend builds against."""
     return os.environ.get("NEUWARE_HOME") or "/usr/local/neuware"
+
+
+def available() -> bool:
+    """Whether the Neuware toolkit headers are present in this environment."""
+    return os.path.isfile(os.path.join(neuware_home(), "include", "cnnl.h"))
 
 
 def is_loaded() -> bool:
@@ -61,6 +80,16 @@ def _build(verbose: bool) -> ctypes.CDLL:
         extra_include_paths=[_CSRC, os.path.join(home, "include")],
         verbose=verbose,
     )
+
+
+def _register_layer0_hooks() -> None:
+    """Register Layer 0 ``ops.mega``, graph, VMM, and serve hooks safely."""
+    try:
+        from . import mega_ops as _mega_ops
+
+        _mega_ops.register_mega_backend()
+    except Exception:
+        pass
 
 
 def load(verbose: bool = False) -> None:
@@ -103,8 +132,23 @@ def load(verbose: bool = False) -> None:
 
         _distributed.register()
 
+        _register_layer0_hooks()
+
 
 def _autoload() -> None:
     """``tensorplay.backends`` entry point: load when the toolkit is present."""
-    if os.path.isfile(os.path.join(neuware_home(), "include", "cnnl.h")):
+    if available():
         load()
+
+
+def __getattr__(name: str):
+    if name in ("compiler", "distributed", "graph", "mega_ops", "runtime"):
+        import importlib
+
+        module = importlib.import_module(f"{__name__}.{name}")
+        globals()[name] = module
+        return module
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+_register_layer0_hooks()
